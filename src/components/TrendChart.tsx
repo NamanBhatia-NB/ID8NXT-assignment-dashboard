@@ -148,7 +148,7 @@ export function TrendChart({
           <p className="mt-0.5 text-xs text-slate-500">
             {metric === 'errorRate' && 'Request-weighted error rate across active days.'}
             {metric === 'p95Ms' && 'Request-weighted p95 latency; null readings render as gaps.'}
-            {metric === 'requests' && 'Daily request volume (weekends dip naturally ~40–45%).'}
+            {metric === 'requests' && 'Daily request volume across the selected window.'}
             {metric === 'costUsd' && 'Valid daily spend; excluded or missing days flagged on hover.'}
           </p>
         </div>

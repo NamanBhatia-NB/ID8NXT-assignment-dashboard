@@ -112,21 +112,31 @@ export function App() {
     setDebouncedQuery('');
   }, []);
 
-  const applyPreset = (days: 7 | 14 | 30) => {
+  const expectedDayCount = data?.meta.expectedDayCount || 0;
+  const presets = useMemo(() => {
+    const list: Array<{ key: 'all' | 14 | 7; label: string }> = [
+      { key: 'all', label: expectedDayCount ? `All (${expectedDayCount}d)` : 'All' },
+    ];
+    if (expectedDayCount >= 14) list.push({ key: 14, label: '14d' });
+    if (expectedDayCount >= 7) list.push({ key: 7, label: '7d' });
+    return list;
+  }, [expectedDayCount]);
+
+  const applyPreset = (preset: 'all' | 14 | 7) => {
     if (!minDate || !maxDate) return;
-    if (days === 30) {
+    if (preset === 'all') {
       setFrom('');
       setTo('');
       return;
     }
-    const start = shiftIsoDate(maxDate, -(days - 1));
+    const start = shiftIsoDate(maxDate, -(preset - 1));
     setFrom(start < minDate ? minDate : start);
     setTo(maxDate);
   };
 
   const activePreset = useMemo(() => {
     if (!minDate || !maxDate) return null;
-    if ((!from || from === minDate) && (!to || to === maxDate)) return 30;
+    if ((!from || from === minDate) && (!to || to === maxDate)) return 'all';
     if (to === maxDate || !to) {
       if (from === shiftIsoDate(maxDate, -6)) return 7;
       if (from === shiftIsoDate(maxDate, -13)) return 14;
@@ -165,7 +175,7 @@ export function App() {
                 <p className="text-xs text-slate-500">
                   {data
                     ? `${formatDateRange(data.meta.minDate, data.meta.maxDate)} · ${data.meta.services.length} services · ${data.meta.cleanRowCount} clean rows`
-                    : 'Loading 30-day usage telemetry…'}
+                    : 'Loading usage telemetry…'}
                 </p>
               </div>
             </div>
@@ -200,7 +210,9 @@ export function App() {
               onChange={(e) => setService(e.target.value)}
               className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 pr-7 text-xs font-medium text-slate-900 shadow-xs transition hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
-              <option value="all">All services ({data?.meta.services.length || 8})</option>
+              <option value="all">
+                {data ? `All services (${data.meta.services.length})` : 'All services'}
+              </option>
               {(data?.meta.services || []).map((svc) => {
                 const st = data?.meta.serviceStatuses[svc];
                 const prefix = st === 'degrading' ? '● ' : st === 'watch' ? '◐ ' : '';
@@ -217,18 +229,18 @@ export function App() {
           {/* Date range presets + inputs */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-              {([30, 14, 7] as const).map((days) => (
+              {presets.map((preset) => (
                 <button
-                  key={days}
+                  key={String(preset.key)}
                   type="button"
-                  onClick={() => applyPreset(days)}
+                  onClick={() => applyPreset(preset.key)}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    activePreset === days
+                    activePreset === preset.key
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {days}d
+                  {preset.label}
                 </button>
               ))}
             </div>
@@ -366,6 +378,8 @@ export function App() {
             <RecordsAndQualityPanel
               records={data.records}
               dataQuality={data.dataQuality}
+              serviceCount={data.meta.services.length}
+              sourceFile={data.meta.sourceFile}
               activeTab={detailTab}
               onTabChange={setDetailTab}
             />

@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-`npm start` builds the React frontend and starts the Node API + static server at **http://127.0.0.1:3000** (override with `PORT=xxxx`).
+`npm start` builds the React frontend and starts the Node API + static server at **http://127.0.0.1:3000** (override with `PORT=xxxx`). Edits to `data/service-usage.json` reload automatically on the next API request without restarting, and you can point at another file matching the same schema with `DATA_PATH=/path/to/file.json npm start`.
 
 To run the automated tests and typecheck:
 

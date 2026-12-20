@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { processUsageData } from '../server/dataPipeline.js';
@@ -149,5 +150,44 @@ test('HTTP API serves health, filtered usage, quality report, and validates bad 
     assert.equal(reversedRes.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('HTTP API hot-reloads modified JSON files and exposes dynamic matrix counts', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'service-ops-test-'));
+  const tempFile = path.join(tempDir, 'custom-usage.json');
+
+  const initialRows = [
+    { date: '2026-11-01', service: 'svc-a', region: 'us-west-2', requests: 1000, errors: 5, p95_ms: 90, cost_usd: 10 },
+    { date: '2026-11-02', service: 'svc-a', region: 'us-west-2', requests: 1200, errors: 6, p95_ms: 95, cost_usd: 12 },
+  ];
+  fs.writeFileSync(tempFile, JSON.stringify(initialRows), 'utf8');
+
+  const server = createApiServer({ dataPath: tempFile });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const first = await (await fetch(`${baseUrl}/api/usage`)).json();
+    assert.equal(first.meta.sourceFile, 'custom-usage.json');
+    assert.equal(first.meta.expectedDayCount, 2);
+    assert.equal(first.meta.expectedCellCount, 2);
+    assert.deepEqual(first.meta.services, ['svc-a']);
+
+    const updatedRows = [
+      ...initialRows,
+      { date: '2026-11-03', service: 'svc-b', region: 'eu-central-1', requests: 500, errors: 2, p95_ms: 140, cost_usd: 8 },
+    ];
+    fs.writeFileSync(tempFile, JSON.stringify(updatedRows), 'utf8');
+
+    const second = await (await fetch(`${baseUrl}/api/usage`)).json();
+    assert.equal(second.meta.expectedDayCount, 3);
+    assert.equal(second.meta.expectedCellCount, 6);
+    assert.deepEqual(second.meta.services, ['svc-a', 'svc-b']);
+    assert.equal(second.dataQuality.cleanRowCount, 3);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });

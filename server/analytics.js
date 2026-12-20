@@ -429,7 +429,7 @@ function rowMatchesQuery(row, q) {
 /**
  * Build the filtered dashboard payload consumed by GET /api/usage.
  */
-export function buildUsageResponse(processed, query = {}) {
+export function buildUsageResponse(processed, query = {}, options = {}) {
   const serviceFilter =
     query.service && query.service !== 'all' ? String(query.service).trim().toLowerCase() : null;
   const fromFilter = query.from ? String(query.from).trim() : null;
@@ -593,7 +593,9 @@ export function buildUsageResponse(processed, query = {}) {
       rawRowCount: processed.dataQuality.rawRowCount,
       cleanRowCount: processed.dataQuality.cleanRowCount,
       filteredRowCount: filteredRows.length,
+      expectedDayCount: processed.expectedDates.length,
       expectedCellCount: processed.dataQuality.expectedCellCount,
+      sourceFile: options.sourceFile || 'service-usage.json',
       missingCells: missingCellsInRange,
     },
     summary,

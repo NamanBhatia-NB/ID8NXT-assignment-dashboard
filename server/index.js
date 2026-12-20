@@ -8,7 +8,9 @@ import { buildUsageResponse } from './analytics.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DATA_PATH = path.join(ROOT_DIR, 'data', 'service-usage.json');
+const DEFAULT_DATA_PATH = process.env.DATA_PATH
+  ? path.resolve(process.env.DATA_PATH)
+  : path.join(ROOT_DIR, 'data', 'service-usage.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 const MIME_TYPES = {
@@ -56,15 +58,28 @@ function serveStaticFile(res, filePath) {
   stream.pipe(res);
 }
 
-export function loadProcessedDataset(dataPath = DATA_PATH) {
+export function loadProcessedDataset(dataPath = DEFAULT_DATA_PATH) {
   const rawText = fs.readFileSync(dataPath, 'utf8');
   const rawRows = JSON.parse(rawText);
   return processUsageData(rawRows);
 }
 
-export function createApiServer({ dataPath = DATA_PATH, distDir = DIST_DIR } = {}) {
-  const processed = loadProcessedDataset(dataPath);
+export function createApiServer({ dataPath = DEFAULT_DATA_PATH, distDir = DIST_DIR } = {}) {
+  const resolvedDataPath = path.resolve(dataPath);
+  const sourceFile = path.basename(resolvedDataPath);
   const resolvedDist = path.resolve(distDir);
+
+  let cached = loadProcessedDataset(resolvedDataPath);
+  let cachedStat = fs.statSync(resolvedDataPath);
+
+  function getProcessedDataset() {
+    const stat = fs.statSync(resolvedDataPath);
+    if (stat.mtimeMs !== cachedStat.mtimeMs || stat.size !== cachedStat.size) {
+      cached = loadProcessedDataset(resolvedDataPath);
+      cachedStat = stat;
+    }
+    return cached;
+  }
 
   return http.createServer((req, res) => {
     if (!req.url) {
@@ -80,50 +95,67 @@ export function createApiServer({ dataPath = DATA_PATH, distDir = DIST_DIR } = {
       return;
     }
 
-    if (pathname === '/api/health') {
-      sendJson(res, 200, {
-        status: 'ok',
-        rawRows: processed.dataQuality.rawRowCount,
-        cleanRows: processed.dataQuality.cleanRowCount,
-        services: processed.canonicalServices.length,
-        minDate: processed.minDate,
-        maxDate: processed.maxDate,
-      });
-      return;
-    }
-
-    if (pathname === '/api/usage') {
-      const from = url.searchParams.get('from');
-      const to = url.searchParams.get('to');
-      if (from && !ISO_DATE_RE.test(from)) {
-        sendJson(res, 400, { error: 'Invalid "from" date. Use YYYY-MM-DD.' });
-        return;
-      }
-      if (to && !ISO_DATE_RE.test(to)) {
-        sendJson(res, 400, { error: 'Invalid "to" date. Use YYYY-MM-DD.' });
-        return;
-      }
-      if (from && to && from > to) {
-        sendJson(res, 400, { error: '"from" date must be on or before "to" date.' });
-        return;
-      }
-
-      const payload = buildUsageResponse(processed, {
-        service: url.searchParams.get('service') || 'all',
-        from: from || undefined,
-        to: to || undefined,
-        q: url.searchParams.get('q') || '',
-      });
-      sendJson(res, 200, payload);
-      return;
-    }
-
-    if (pathname === '/api/quality') {
-      sendJson(res, 200, processed.dataQuality);
-      return;
-    }
-
     if (pathname.startsWith('/api/')) {
+      let processed;
+      if (pathname === '/api/health' || pathname === '/api/usage' || pathname === '/api/quality') {
+        try {
+          processed = getProcessedDataset();
+        } catch (err) {
+          sendJson(res, 500, {
+            error: `Failed to reload ${sourceFile}: ${err.message}`,
+          });
+          return;
+        }
+      }
+
+      if (pathname === '/api/health') {
+        sendJson(res, 200, {
+          status: 'ok',
+          sourceFile,
+          rawRows: processed.dataQuality.rawRowCount,
+          cleanRows: processed.dataQuality.cleanRowCount,
+          services: processed.canonicalServices.length,
+          minDate: processed.minDate,
+          maxDate: processed.maxDate,
+        });
+        return;
+      }
+
+      if (pathname === '/api/usage') {
+        const from = url.searchParams.get('from');
+        const to = url.searchParams.get('to');
+        if (from && !ISO_DATE_RE.test(from)) {
+          sendJson(res, 400, { error: 'Invalid "from" date. Use YYYY-MM-DD.' });
+          return;
+        }
+        if (to && !ISO_DATE_RE.test(to)) {
+          sendJson(res, 400, { error: 'Invalid "to" date. Use YYYY-MM-DD.' });
+          return;
+        }
+        if (from && to && from > to) {
+          sendJson(res, 400, { error: '"from" date must be on or before "to" date.' });
+          return;
+        }
+
+        const payload = buildUsageResponse(
+          processed,
+          {
+            service: url.searchParams.get('service') || 'all',
+            from: from || undefined,
+            to: to || undefined,
+            q: url.searchParams.get('q') || '',
+          },
+          { sourceFile }
+        );
+        sendJson(res, 200, payload);
+        return;
+      }
+
+      if (pathname === '/api/quality') {
+        sendJson(res, 200, processed.dataQuality);
+        return;
+      }
+
       sendJson(res, 404, { error: `Unknown API route: ${pathname}` });
       return;
     }

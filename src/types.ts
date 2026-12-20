@@ -52,6 +52,7 @@ export interface DataQualityIssue {
 export interface DataQualitySummary {
   rawRowCount: number;
   cleanRowCount: number;
+  expectedDayCount: number;
   expectedCellCount: number;
   duplicateCount: number;
   quarantinedCount: number;
@@ -218,7 +219,9 @@ export interface UsageResponse {
     rawRowCount: number;
     cleanRowCount: number;
     filteredRowCount: number;
+    expectedDayCount: number;
     expectedCellCount: number;
+    sourceFile: string;
     missingCells: MissingCell[];
   };
   summary: SummaryMetrics;

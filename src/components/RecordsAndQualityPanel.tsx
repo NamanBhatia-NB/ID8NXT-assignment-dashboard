@@ -20,6 +20,8 @@ import {
 interface RecordsAndQualityPanelProps {
   records: UsageRecord[];
   dataQuality: DataQualitySummary;
+  serviceCount: number;
+  sourceFile: string;
   activeTab: 'records' | 'quality';
   onTabChange: (tab: 'records' | 'quality') => void;
 }
@@ -39,6 +41,8 @@ function severityBadge(severity: DataQualityIssue['severity']) {
 export function RecordsAndQualityPanel({
   records,
   dataQuality,
+  serviceCount,
+  sourceFile,
   activeTab,
   onTabChange,
 }: RecordsAndQualityPanelProps) {
@@ -272,11 +276,13 @@ export function RecordsAndQualityPanel({
 
           <p className="text-xs text-slate-600">
             Expected matrix: <span className="font-mono font-medium">{dataQuality.expectedCellCount}</span>{' '}
-            service-days (30 days × 8 services). Accepted rows:{' '}
+            service-days ({dataQuality.expectedDayCount}{' '}
+            {dataQuality.expectedDayCount === 1 ? 'day' : 'days'} × {serviceCount}{' '}
+            {serviceCount === 1 ? 'service' : 'services'}). Accepted rows:{' '}
             <span className="font-mono font-medium">{dataQuality.cleanRowCount}</span>. Missing service-days:{' '}
             <span className="font-mono font-medium">{dataQuality.missingCellCount}</span>. Raw data in{' '}
-            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">data/service-usage.json</code>{' '}
-            is never mutated; cleaning happens deterministically at load time.
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">{sourceFile}</code>{' '}
+            is never mutated; cleaning happens deterministically on load and reloads automatically when the file changes.
           </p>
 
           <div className="space-y-3">

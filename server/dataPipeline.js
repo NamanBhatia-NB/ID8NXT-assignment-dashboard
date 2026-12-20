@@ -569,6 +569,7 @@ export function processUsageData(rawRows) {
     dataQuality: {
       rawRowCount: rawRows.length,
       cleanRowCount: cleanRows.length,
+      expectedDayCount: expectedDates.length,
       expectedCellCount: expectedDates.length * canonicalServices.length,
       duplicateCount,
       quarantinedCount: quarantinedRows.length,
