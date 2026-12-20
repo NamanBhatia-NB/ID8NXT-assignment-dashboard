@@ -13,6 +13,10 @@ npm start
 
 `npm start` builds the React frontend and starts the Node API + static server at **http://127.0.0.1:3000** (override with `PORT=xxxx`). Edits to `data/service-usage.json` reload automatically on the next API request without restarting, and you can point at another file matching the same schema with `DATA_PATH=/path/to/file.json npm start`.
 
+### GitHub Pages deployment (GitHub Actions)
+
+Because GitHub Pages serves static files only, [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) builds the app with `VITE_STATIC_MODE=true` and `VITE_BASE_PATH="/<repo-name>/"`, copies `data/service-usage.json` into `dist/data/`, and runs the exact same shared `server/dataPipeline.js` and `server/analytics.js` modules in the browser. In GitHub **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+
 To run the automated tests and typecheck:
 
 ```bash

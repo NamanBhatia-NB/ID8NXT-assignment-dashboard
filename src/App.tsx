@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { UsageResponse } from './types';
 import { formatDateRange, shiftIsoDate } from './utils/format';
+import { fetchUsage } from './utils/usageClient';
 import { InsightBanner } from './components/InsightBanner';
 import { KpiCards } from './components/KpiCards';
 import { TrendChart } from './components/TrendChart';
@@ -64,20 +65,10 @@ export function App() {
       setLoading(true);
       setError(null);
       try {
-        const params = new URLSearchParams();
-        if (service && service !== 'all') params.set('service', service);
-        if (from) params.set('from', from);
-        if (to) params.set('to', to);
-        if (debouncedQuery) params.set('q', debouncedQuery);
-
-        const res = await fetch(`/api/usage?${params.toString()}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error || `Request failed with status ${res.status}`);
-        }
-        const payload = (await res.json()) as UsageResponse;
+        const payload = await fetchUsage(
+          { service, from, to, q: debouncedQuery },
+          controller.signal
+        );
         setData(payload);
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
